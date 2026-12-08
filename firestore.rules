@@ -1,0 +1,340 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // Validation Blueprint for UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'selectedSeatId',
+          'reservedBookIds',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'rollNumber',
+          'department',
+          'selectedSeatId',
+          'reservedBookIds',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 120
+        && (!('rollNumber' in data) || (data.rollNumber is string && data.rollNumber.size() <= 32))
+        && (!('department' in data) || (data.department is string && data.department.size() <= 60))
+        && data.selectedSeatId is string
+        && data.selectedSeatId.size() <= 32
+        && data.reservedBookIds is list
+        && data.reservedBookIds.size() <= 10
+        && (data.reservedBookIds.size() == 0 || (data.reservedBookIds[0] is string && data.reservedBookIds[0].size() <= 32))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for Shared Library Seat
+    function isValidLibrarySeat(data) {
+      return data.keys().hasAll([
+          'id',
+          'code',
+          'floor',
+          'zone',
+          'status',
+          'hasPowerOutlet',
+          'nearWindow',
+          'occupiedBy',
+          'isPublic',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'code',
+          'floor',
+          'zone',
+          'status',
+          'hasPowerOutlet',
+          'nearWindow',
+          'occupiedBy',
+          'isPublic',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 16
+        && data.floor is string && data.floor.size() >= 1 && data.floor.size() <= 32
+        && data.zone is string && data.zone.size() >= 1 && data.zone.size() <= 60
+        && data.status in ['available', 'occupied']
+        && data.hasPowerOutlet is bool
+        && data.nearWindow is bool
+        && data.occupiedBy is string && data.occupiedBy.size() <= 128
+        && data.isPublic == true
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for Shared Library Book
+    function isValidLibraryBook(data) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'author',
+          'subject',
+          'edition',
+          'isbn',
+          'rack',
+          'floor',
+          'totalCopies',
+          'availableCopies',
+          'summary',
+          'keywords',
+          'heldByUids',
+          'isPublic',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'title',
+          'author',
+          'subject',
+          'edition',
+          'isbn',
+          'rack',
+          'floor',
+          'totalCopies',
+          'availableCopies',
+          'summary',
+          'keywords',
+          'heldByUids',
+          'isPublic',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 160
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+        && data.edition is string && data.edition.size() >= 1 && data.edition.size() <= 40
+        && data.isbn is string && data.isbn.size() >= 1 && data.isbn.size() <= 32
+        && data.rack is string && data.rack.size() >= 1 && data.rack.size() <= 32
+        && data.floor is string && data.floor.size() >= 1 && data.floor.size() <= 32
+        && data.totalCopies is int && data.totalCopies >= 1 && data.totalCopies <= 100
+        && data.availableCopies is int && data.availableCopies >= 0 && data.availableCopies <= data.totalCopies
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 600
+        && data.keywords is list && data.keywords.size() <= 10
+        && (data.keywords.size() == 0 || (data.keywords[0] is string && data.keywords[0].size() <= 40))
+        && data.heldByUids is list && data.heldByUids.size() <= 10
+        && (data.heldByUids.size() == 0 || (data.heldByUids[0] is string && data.heldByUids[0].size() <= 128))
+        && data.isPublic == true
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for Attendance Log
+    function isValidAttendanceLog(data) {
+      return data.keys().hasAll([
+          'id',
+          'uid',
+          'studentName',
+          'rollNumber',
+          'className',
+          'sessionType',
+          'seatCode',
+          'dateKey',
+          'checkInTime',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'uid',
+          'studentName',
+          'rollNumber',
+          'className',
+          'sessionType',
+          'seatCode',
+          'dateKey',
+          'checkInTime',
+          'status',
+          'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80
+        && data.rollNumber is string && data.rollNumber.size() >= 1 && data.rollNumber.size() <= 32
+        && data.className is string && data.className.size() >= 1 && data.className.size() <= 60
+        && data.sessionType in ['Class Library Period', 'Self Study', 'Book Issue / Return']
+        && data.seatCode is string && data.seatCode.size() <= 16
+        && data.dateKey is string && data.dateKey.size() == 10
+        && data.checkInTime is string && data.checkInTime.size() >= 1 && data.checkInTime.size() <= 24
+        && data.status in ['Present', 'Checked Out']
+        && data.createdAt is timestamp;
+    }
+
+    // Owner-only student library profile, seat reservation, and book holds
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'rollNumber', 'department', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['selectedSeatId', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['reservedBookIds', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['selectedSeatId', 'reservedBookIds', 'updatedAt'])
+        );
+
+      allow delete: if false;
+    }
+
+    // Shared online library seat availability (publicly readable, verified-user updatable)
+    match /library_seats/{seatId} {
+      allow get: if isValidId(seatId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+
+      allow create: if isValidId(seatId)
+        && isVerifiedUser()
+        && isValidLibrarySeat(incoming())
+        && incoming().id == seatId
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(seatId)
+        && isVerifiedUser()
+        && isValidLibrarySeat(incoming())
+        && incoming().id == existing().id
+        && incoming().code == existing().code
+        && incoming().floor == existing().floor
+        && incoming().zone == existing().zone
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'occupiedBy', 'updatedAt'])
+        && (
+          (existing().status == 'available' && incoming().status == 'occupied' && incoming().occupiedBy == request.auth.uid)
+          || (existing().status == 'occupied' && existing().occupiedBy == request.auth.uid && incoming().status == 'available' && incoming().occupiedBy == '')
+          || (existing().occupiedBy in ['', 'demo'] && incoming().occupiedBy in ['', 'demo'])
+        );
+
+      allow delete: if false;
+    }
+
+    // Shared online library book availability (publicly readable, verified-user hold/return)
+    match /library_books/{bookId} {
+      allow get: if isValidId(bookId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+
+      allow create: if isValidId(bookId)
+        && isVerifiedUser()
+        && isValidLibraryBook(incoming())
+        && incoming().id == bookId
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(bookId)
+        && isVerifiedUser()
+        && isValidLibraryBook(incoming())
+        && incoming().id == existing().id
+        && incoming().totalCopies == existing().totalCopies
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['availableCopies', 'heldByUids', 'updatedAt'])
+        && (
+          (existing().availableCopies > 0
+            && !(request.auth.uid in existing().heldByUids)
+            && incoming().availableCopies == existing().availableCopies - 1
+            && incoming().heldByUids.size() == existing().heldByUids.size() + 1
+            && request.auth.uid in incoming().heldByUids)
+          || (request.auth.uid in existing().heldByUids
+            && incoming().availableCopies == existing().availableCopies + 1
+            && incoming().heldByUids.size() == existing().heldByUids.size() - 1
+            && !(request.auth.uid in incoming().heldByUids))
+        );
+
+      allow delete: if false;
+    }
+
+    // Owner-scoped library attendance check-ins
+    match /attendance_logs/{logId} {
+      allow get: if isValidId(logId) && isOwner(existing().uid);
+      allow list: if isVerifiedUser() && existing().uid == request.auth.uid;
+
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidAttendanceLog(incoming())
+        && incoming().id == logId
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidId(logId)
+        && isOwner(existing().uid)
+        && isValidAttendanceLog(incoming())
+        && incoming().id == existing().id
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && existing().status == 'Present'
+        && incoming().status == 'Checked Out'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if false;
+    }
+
+    // One-time initialization marker
+    match /metadata/{docId} {
+      allow get: if isValidId(docId) && docId == 'library_seed';
+      allow list: if false;
+      allow create: if isValidId(docId)
+        && docId == 'library_seed'
+        && isVerifiedUser()
+        && incoming().keys().hasAll(['seededBy', 'seededAt'])
+        && incoming().keys().hasOnly(['seededBy', 'seededAt'])
+        && incoming().seededBy == request.auth.uid
+        && incoming().seededAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

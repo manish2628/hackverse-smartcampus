@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private college student library profile storing account details, active demo seat selection, and reserved book IDs.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the student."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Student full name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Verified student email address."
+        },
+        "rollNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32,
+          "description": "Optional college roll number or library card ID."
+        },
+        "department": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Optional academic department (e.g., CSE, ECE, BBA)."
+        },
+        "selectedSeatId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32,
+          "description": "Currently selected reading room seat ID or empty string."
+        },
+        "reservedBookIds": {
+          "type": "array",
+          "description": "List of reserved book IDs (maximum 10)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "selectedSeatId",
+        "reservedBookIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LibrarySeatDoc": {
+      "title": "LibrarySeatDoc",
+      "description": "Shared online library seat availability status (no PII).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "floor": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "zone": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["available", "occupied"] },
+        "hasPowerOutlet": { "type": "boolean" },
+        "nearWindow": { "type": "boolean" },
+        "occupiedBy": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "isPublic": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "code",
+        "floor",
+        "zone",
+        "status",
+        "hasPowerOutlet",
+        "nearWindow",
+        "occupiedBy",
+        "isPublic",
+        "updatedAt"
+      ]
+    },
+    "LibraryBookDoc": {
+      "title": "LibraryBookDoc",
+      "description": "Shared online library book catalog entry and live copy availability (no PII).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "edition": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "isbn": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "rack": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "floor": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "totalCopies": { "type": "integer" },
+        "availableCopies": { "type": "integer" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "keywords": { "type": "array" },
+        "heldByUids": { "type": "array" },
+        "isPublic": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "title",
+        "author",
+        "subject",
+        "edition",
+        "isbn",
+        "rack",
+        "floor",
+        "totalCopies",
+        "availableCopies",
+        "summary",
+        "keywords",
+        "heldByUids",
+        "isPublic",
+        "updatedAt"
+      ]
+    },
+    "LibraryAttendanceLog": {
+      "title": "LibraryAttendanceLog",
+      "description": "Owner-scoped student library & class library check-in attendance log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "rollNumber": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "className": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "sessionType": { "type": "string", "enum": ["Class Library Period", "Self Study", "Book Issue / Return"] },
+        "seatCode": { "type": "string", "minLength": 0, "maxLength": 16 },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "checkInTime": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "status": { "type": "string", "enum": ["Present", "Checked Out"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "uid",
+        "studentName",
+        "rollNumber",
+        "className",
+        "sessionType",
+        "seatCode",
+        "dateKey",
+        "checkInTime",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only student library profile, seat reservation, and book hold records."
+    },
+    "/library_seats/{seatId}": {
+      "schema": { "$ref": "#/entities/LibrarySeatDoc" },
+      "description": "Publicly readable, verified-user updatable shared reading room seat statuses."
+    },
+    "/library_books/{bookId}": {
+      "schema": { "$ref": "#/entities/LibraryBookDoc" },
+      "description": "Publicly readable, verified-user updatable shared library book catalog and availability counts."
+    },
+    "/attendance_logs/{logId}": {
+      "schema": { "$ref": "#/entities/LibraryAttendanceLog" },
+      "description": "Owner-scoped student library and class library attendance check-in records."
+    },
+    "/metadata/{docId}": {
+      "schema": "SeedMarker",
+      "description": "One-time initialization marker for shared library catalog and seats."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Grantha Smart Library",
+  "description": "Smart college library web application for finding books, checking simulated library seat availability, and getting Gemini AI study help in English, Hindi, and Hinglish.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
